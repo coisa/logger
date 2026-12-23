@@ -20,6 +20,7 @@ namespace CoiSA\Logger;
 use Psr\EventDispatcher\StoppableEventInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use ReflectionMethod;
 
 /**
  * Class LogEventListener.
@@ -84,7 +85,10 @@ final class LogEventListener
         $name = \get_class($event);
 
         if (method_exists($event, 'getName')) {
-            $name = $event->getName();
+            $method = new ReflectionMethod($event, 'getName');
+            if ($method->isPublic() && 0 === $method->getNumberOfRequiredParameters()) {
+                $name = $event->getName();
+            }
         }
 
         $this->logger->info($this->message, compact('name', 'event'));

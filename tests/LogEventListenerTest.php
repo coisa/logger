@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace CoiSA\Logger;
 
 use PHPUnit\Framework\TestCase;
+use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Prophecy\Prophecy\ObjectProphecy;
+use Psr\EventDispatcher\StoppableEventInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -44,7 +46,16 @@ final class LogEventListenerTest extends TestCase
             ['name' => $expectedName, 'event' => $event]
         )->shouldBeCalled();
 
-        $this->listener->__invoke($event);
+        self::assertSame($event, ($this->listener)($event));
+    }
+
+    public function testStoppedEventIsNotLogged(): void
+    {
+        $event = $this->createStub(StoppableEventInterface::class);
+        $event->method('isPropagationStopped')->willReturn(true);
+        $this->logger->info(Argument::cetera())->shouldNotBeCalled();
+
+        self::assertSame($event, ($this->listener)($event));
     }
 
     /**
@@ -72,10 +83,24 @@ final class LogEventListenerTest extends TestCase
 
         $eventWithoutName = new class {
         };
+        $private = new class {
+            private function getName(): string
+            {
+                return 'private';
+            }
+        };
+        $required = new class {
+            public function getName(string $locale): string
+            {
+                return $locale;
+            }
+        };
 
         $customTemplate = uniqid('Custom log message: {name}');
 
         return [
+            'private helper' => [$private, $private::class],
+            'required argument' => [$required, $required::class],
             'event with getName method' => [
                 $eventWithName,
                 'TestEvent',
